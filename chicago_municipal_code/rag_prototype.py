@@ -87,8 +87,8 @@ def main():
 
         # Perform a similarity search to find relevant documents
         results = vector_store.similarity_search(query, k=3)
-        context = "\n\n".join([doc.metadata.get("section", "Unknown Section") + ': ' + doc.metadata.get("section_title", "Unknown Title") for doc in results])
-
+        context = "\n\n".join([doc.metadata.get("section", "Unknown Section") + ': ' + doc.metadata.get("section_title", "Unknown Title") + "\n" + doc.page_content for doc in results])
+        
         print(f"Query: {query}\n")
         print(f"Context sections: {context}\n")
 
@@ -135,7 +135,7 @@ def main():
 
 
 
-#written by copilot, not reviewed yet
+#written by copilot, tweaked
 CHAPTER_HEADER_RE = re.compile(
     r"^CHAPTER\s+(?P<chapter>\d+(?:\.\d+)*-\d+(?:\.\d+)*)\s*$",
     re.IGNORECASE,
@@ -145,8 +145,9 @@ SECTION_HEADER_RE = re.compile(
     r"[ \t\u00a0]+(?P<section_title>\S.*)$"
 )
 
+THREE_NON_BREAKING_SPACES_RE = re.compile(r"(?:\xa0){3}")
 
-#written by copilot
+#written by copilot, tweaked
 def parse_sections(text: str) -> list[Document]: 
     lines = text.splitlines()
     chapters = [
@@ -198,20 +199,27 @@ def parse_sections(text: str) -> list[Document]:
             )
             section_number = match.group("section")
             title_number, chapter_part, *_ = section_number.split("-")
-            page_content = "\n".join(lines[start:end]).strip()
+            page_content = " ".join(lines[start:end]).strip()
+            #page_content = re.sub(r"\xa0", "", re.sub(r"\s+", " ", page_content).strip())  # Replace multiple whitespace characters with a single space and strip leading/trailing whitespace
+            
             if page_content:
-                documents.append(
-                    Document(
-                        page_content=page_content,
-                        metadata={
-                            "section": section_number,
-                            "section_title": match.group("section_title").strip(),
-                            "chapter": f"{title_number}-{chapter_part}",
-                            "title": title_number,
-                            "source_line": start + 1,
-                        },
-                    )
-                )
+                docs = THREE_NON_BREAKING_SPACES_RE.split(page_content)  # Split on \xa0\xa0\xa0 (three non-breaking spaces) which indicates a new paragraph or section within the same section
+                for doc in docs:
+                    doc = re.sub(r"\s+", " ", THREE_NON_BREAKING_SPACES_RE.sub("", doc)).strip()  # clean up extra whitespace and remove the three non-breaking spaces
+                    if doc and not SECTION_HEADER_RE.match(doc):  # Only add non-empty documents that are not the section title itself
+                        documents.append(
+                            Document(
+                                page_content=doc.strip(),
+                                metadata={
+                                    "section": section_number,
+                                    "section_title": match.group("section_title").strip(),
+                                    "chapter": f"{title_number}-{chapter_part}",
+                                    "title": title_number,
+                                    "source_line": start + 1,
+                                },
+                            )
+                        )
+                
 
     if not documents:
         raise ValueError("No municipal code sections were found in the input file.")
