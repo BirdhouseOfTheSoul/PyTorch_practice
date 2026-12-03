@@ -2,13 +2,28 @@ from langchain.agents import create_agent
 from langchain_core.prompts import PromptTemplate
 
 
+from langchain_ollama import ChatOllama
+
+ollama_llm = ChatOllama(
+    model="qwen3.5:4b",
+    temperature=0,
+)
+
+
 class ChatAgent:
     def __init__(self, vector_store, model="google_genai:gemini-4-hydrogen"):
+        if model == "ollama:qwen3.5:4b":
+            self.agent = create_agent(
+                model=ollama_llm,
+                system_prompt="You are a helpful assistant that answers questions about the Chicago Municipal Code.",
+            )
+        else:
+            self.agent = create_agent(
+                model=model,
+                system_prompt="You are a helpful assistant that answers questions about the Chicago Municipal Code.",
+            )
         self.vector_store = vector_store
-        self.agent = create_agent(
-            model=model,
-            system_prompt="You are a helpful assistant that answers questions about the Chicago Municipal Code.",
-        )
+        
         self.template = """ 
             Answer the question using the provided context, and cite the section number and/or title number of the relevant section(s) in your answer.
             If the answer is not contained within the text below, say "I don't know."
@@ -37,5 +52,6 @@ class ChatAgent:
         response = self.agent.invoke(
             {"messages": [{"role": "user", "content": prompt}]}
         )
-        response_text = response['messages'][-1].content[0]['text']  # Extract the text from the response
+        #print(response['messages'])
+        response_text = response['messages'][-1].content # Extract the text from the response
         return response_text  # Return the output text from the response

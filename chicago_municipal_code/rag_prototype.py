@@ -18,13 +18,14 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--batch-file", help="Path to the batch file containing queries", required=False, action="store")
+    parser.add_argument('--municipal_code_text_file', help='Path to the Chicago Municipal Code text file', required=False, action='store', default='chicago-il-1.txt')
     parser.add_argument("--vector-store-file", help="Path to the vector store file", required=False, action="store")
     parser.add_argument("--model", help="Model to use for the chat agent", required=False, action="store", default="google_genai:gemini-4-hydrogen")
     args = parser.parse_args()
     batch_file = args.batch_file
     model = args.model
 
-    source_path = Path(__file__).with_name("chicago-il-1.txt")
+    source_path = Path(__file__).with_name(args.municipal_code_text_file)
     text = source_path.read_text(encoding="utf-8", errors="ignore")
 
     #parse the text file using the co-pilot parser function
